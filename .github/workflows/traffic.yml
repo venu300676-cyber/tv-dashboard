@@ -1,0 +1,31 @@
+name: Refresh traffic data
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/traffic.py', '.github/workflows/traffic.yml']
+permissions:
+  contents: write
+concurrency:
+  group: traffic
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build traffic.json from NDW open data
+        run: python3 tools/traffic.py /tmp/traffic.json
+      - name: Publish to the data branch
+        run: |
+          mkdir /tmp/pub && cd /tmp/pub
+          git init -q -b data
+          cp /tmp/traffic.json .
+          git config user.name "traffic-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add traffic.json
+          git commit -q -m "traffic $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
