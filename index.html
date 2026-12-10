@@ -62,7 +62,7 @@ html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-fami
 .app svg{height:54px;width:auto;margin-right:14px}
 .app:focus,.app:hover{transform:translateY(-6px);border-color:#fff}
 .app.sent{border-color:var(--amber)}
-#appmsg{position:absolute;right:32px;top:930px;font-size:20px;color:var(--amber)}
+#appmsg{position:absolute;right:40px;top:800px;font-size:20px;color:var(--amber)}
 #gantry{background:linear-gradient(180deg,var(--sign2),var(--sign));padding:18px 24px 16px;border-bottom:4px solid #fff;display:flex;align-items:center;position:relative}
 #gantry h2{font-family:"Barlow Condensed",sans-serif;font-size:44px;font-weight:600;line-height:1;margin-right:26px;white-space:nowrap}
 #gantry h2 span{display:block;font-size:24px;font-weight:500;color:#cfe0ff;margin-top:4px}
@@ -153,6 +153,7 @@ html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-fami
   <section id="days" class="card"></section>
   <div id="src">Weather and air: Open-Meteo · Traffic: Rijkswaterstaat matrix signs, road sensors and incidents (NDW open data) · Map: © OpenStreetMap contributors</div>
   <div id="drawer"><div id="drawerbox"></div></div>
+  <div id="appmsg"></div>
   <form id="lf" method="post" target="tvlaunch" style="display:none"></form>
   <button id="gear" type="button">Settings (press S)</button>
   <div id="set"><div id="setbox">
@@ -376,10 +377,13 @@ $('drawer').addEventListener('click',function(e){if(e.target.id==='drawer')openD
 function openDrawer(o){$('drawer').className=o?'open':'';if(o){var f=document.querySelector('#drawerbox .app');if(f)f.focus()}}
 function launch(a,btn){
  if(a.id==='drawer'){openDrawer(true);return}
- var url='http://'+TV+':8001/api/v2/applications/'+encodeURIComponent(a.id);
  var oc=btn.className;btn.className=oc+' sent';setTimeout(function(){btn.className=oc},2500);
+ /* inside the TV app: use the TV's own launcher */
+ if(window.tizen&&tizen.application){try{tizen.application.launch(a.id,function(){},function(e){appMsg('Could not open the app ('+e.name+')')});}catch(e){appMsg('Could not open the app')}return}
+ var url='http://'+TV+':8001/api/v2/applications/'+encodeURIComponent(a.id);
  try{fetch(url,{method:'POST',mode:'no-cors'}).catch(function(){formLaunch(url)})}catch(e){formLaunch(url)}
 }
+function appMsg(t){var m=$('appmsg');m.textContent=t;clearTimeout(m._t);m._t=setTimeout(function(){m.textContent=''},5000)}
 function formLaunch(url){var f=$('lf');f.action=url;f.submit()}
 $('dock').addEventListener('click',function(e){var b=e.target;while(b&&b.getAttribute&&!b.getAttribute('data-a'))b=b.parentNode;if(b&&b.getAttribute&&b.getAttribute('data-a'))launch(APPS[+b.getAttribute('data-a')],b)});
 
@@ -402,6 +406,18 @@ addEventListener('keydown',function(e){var open=$('set').className==='open';
  else if(open&&(e.keyCode===27||e.keyCode===10009))openSet(false);
  else if($('drawer').className==='open'&&(e.keyCode===27||e.keyCode===10009)){openDrawer(false);e.preventDefault()} /* 10009 = Samsung Return */
  else if(!open&&document.activeElement===document.body&&e.keyCode===39)show(vi+1);else if(!open&&document.activeElement===document.body&&e.keyCode===37)show(vi-1)});
+
+/* ---- TV remote: arrows move between app buttons, up/down change the traffic view ---- */
+try{if(window.tizen&&tizen.tvinputdevice){['ColorF0Red','ColorF1Green','ColorF2Yellow','ColorF3Blue'].forEach(function(k){try{tizen.tvinputdevice.registerKey(k)}catch(e){}})}}catch(e){}
+function dockBtns(){return [].slice.call(document.querySelectorAll($('drawer').className==='open'?'#drawerbox .app':'#dock .app'))}
+addEventListener('keydown',function(e){if($('set').className==='open')return;var b=dockBtns(),i=b.indexOf(document.activeElement),k=e.keyCode;
+ if(k===37||k===39){if(i<0){b[0].focus()}else{var n=$('drawer').className==='open'?4:b.length;b[(i+(k===39?1:-1)+b.length)%b.length].focus()}e.preventDefault();e.stopImmediatePropagation()}
+ else if((k===38||k===40)&&$('drawer').className==='open'){if(i>=0)b[(i+(k===40?4:-4)+b.length)%b.length].focus();e.preventDefault()}
+ else if(k===38||k===40){show(vi+(k===40?1:-1));e.preventDefault()}
+ else if(k===403){openSet(true)} /* red button: settings */
+ else if(k===10009&&$('drawer').className!=='open'&&window.tizen){try{tizen.application.getCurrentApplication().hide()}catch(x){}}
+},true);
+setTimeout(function(){var b=dockBtns();if(b[0])b[0].focus()},800);
 
 /* ---- refresh ---- */
 weather();setInterval(weather,5*60*1000);
