@@ -223,7 +223,7 @@ SITES = os.environ.get('SITES_CACHE', 'sites.json')
 def load_sites():
     try:
         d = json.load(open(SITES))
-        if time.time() - d.get('t', 0) < 86400 and d.get('s'):
+        if time.time() - d.get('t', 0) < 86400 and len(d.get('s') or {}) > 2000:
             return d['s']
     except Exception:
         pass
@@ -231,7 +231,7 @@ def load_sites():
     raw = get('measurement_current.xml.gz')
     out = {}
     cur = None; name = ''; lat = lon = None; equip = ''; side = ''; has_speed = False
-    rx = re.compile(r'<measurementSiteRecord id="([^"]+)"|<measurementSiteName><values><value[^>]*>([^<]*)|<locationForDisplay><latitude>([^<]+)</latitude><longitude>([^<]+)</longitude>|<measurementEquipmentTypeUsed><values><value[^>]*>([^<]*)|<measurementSide>([^<]+)|<specificMeasurementValueType>trafficSpeed<|</measurementSiteRecord>')
+    rx = re.compile(r'<measurementSiteRecord id="([^"]+)"|<measurementSiteName><values><value[^>]*>([^<]*)|<latitude>([^<]+)</latitude>\s*<longitude>([^<]+)</longitude>|<measurementEquipmentTypeUsed><values><value[^>]*>([^<]*)|<measurementSide>([^<]+)|<specificMeasurementValueType>trafficSpeed<|</measurementSiteRecord>')
     def finish():
         if cur and lat is not None and has_speed and equip != 'fcd':
             m = re.match(r'^(?:([AN])\s?(\d+)|(\d+))\b', name.strip())
@@ -250,12 +250,14 @@ def load_sites():
                 g1, g2, g3, g4, g5, g6 = m.groups()
                 if g1: cur, name, lat, lon, equip, side, has_speed = g1, '', None, None, '', '', False
                 elif g2 is not None: name = g2
-                elif g3: lat, lon = float(g3), float(g4)
+                elif g3:
+                    if lat is None: lat, lon = float(g3), float(g4)
                 elif g5 is not None: equip = g5
                 elif g6: side = g6
                 elif m.group(0).startswith('<specific'): has_speed = True
                 else: finish(); cur = None
             buf = buf[cut:]
+    print('sites with speed and position:', len(out))
     json.dump({'t': time.time(), 's': out}, open(SITES, 'w'), separators=(',', ':'))
     return out
 

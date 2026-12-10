@@ -72,7 +72,8 @@ html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-fami
 .shield:focus{box-shadow:0 0 0 5px var(--amber)}
 #prog{position:absolute;left:0;bottom:-4px;height:4px;background:var(--amber);width:0}
 #mapwrap{flex:1;position:relative;background:#0d1a33}
-#map{position:absolute;left:0;top:0;width:calc(100% - 430px);height:100%;transition:opacity .45s;display:block}
+#map,#spd{position:absolute;left:0;top:0;width:calc(100% - 430px);height:100%;transition:opacity .45s;display:block}
+#mapwrap{background:radial-gradient(ellipse at 35% 45%,#10234a,#07122b 75%)!important}
 .tl{fill:#e8eeff;font:600 21px Barlow,sans-serif;paint-order:stroke;stroke:#07122b;stroke-width:5px}
 .sh{fill:#fff;font:700 20px "Barlow Condensed",sans-serif;text-anchor:middle}
 .sc{fill:#9fb3d9;font:500 18px Barlow,sans-serif}
@@ -141,9 +142,9 @@ html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-fami
   <section id="traffic" class="card">
     <div id="gantry"><h2>Live traffic<span id="sub">Jams, closures and incidents</span></h2><div id="shields"></div><div id="prog"></div></div>
     <div id="mapwrap">
-      <svg id="map" aria-label="Live traffic map"></svg>
+      <canvas id="spd"></canvas><svg id="map" aria-label="Live traffic map"></svg>
       <div id="maplabel">&nbsp;</div>
-      <div id="legend"><i style="background:#ffd000"></i>90<i style="background:#ff8a00"></i>70<i style="background:#ff2a2a"></i>queue or closed lanes<span class="tri sm">!</span>incident</div>
+      <div id="legend">Speed<i style="background:#ffd000"></i>50–75<i style="background:#ff8a00"></i>30–50<i style="background:#ff2a2a"></i>under 30 or lanes closed<span class="tri sm">!</span>incident</div>
       <aside id="side2"><h4>On your roads now</h4><div id="jams"></div><div id="tage"></div></aside>
     </div>
   </section>
@@ -293,7 +294,6 @@ function f1(n){return Math.round(n*10)/10}
 function drawMap(){
  var v=VIEWS[vi],svg=$('map'),W=svg.clientWidth||820,H=svg.clientHeight||640,P=proj(v,W,H),o=[],rd=[],top=[],lab=[],shield={},used=[];
  function free(x,y,w){for(var u=0;u<used.length;u++){var q=used[u];if(Math.abs(q[0]-x)<(q[2]+w)/2+6&&Math.abs(q[1]-y)<30)return false}used.push([x,y,w]);return true}
- o.push('<rect width="'+W+'" height="'+H+'" fill="url(#mapbg)"/>');
  /* grid lines like a navigator */
  for(var gx=0;gx<W;gx+=80)o.push('<line x1="'+gx+'" y1="0" x2="'+gx+'" y2="'+H+'" stroke="rgba(255,255,255,.035)"/>');
  for(var gy=0;gy<H;gy+=80)o.push('<line x1="0" y1="'+gy+'" x2="'+W+'" y2="'+gy+'" stroke="rgba(255,255,255,.035)"/>');
@@ -320,8 +320,12 @@ function drawMap(){
  var hp=P(loc.lat,loc.lon);if(hp[0]>0&&hp[0]<W&&hp[1]>0&&hp[1]<H)top.push('<circle cx="'+f1(hp[0])+'" cy="'+f1(hp[1])+'" r="16" fill="rgba(255,180,0,.25)"/><circle cx="'+f1(hp[0])+'" cy="'+f1(hp[1])+'" r="7" fill="#ffb400" stroke="#050d1f" stroke-width="2"/>');
  /* scale bar */
  var km10=10*W/(2*v.s);top.push('<g transform="translate(24 '+(H-70)+')"><line x1="0" y1="0" x2="'+f1(km10)+'" y2="0" stroke="#9fb3d9" stroke-width="3"/><text x="0" y="-8" class="sc">10 km</text></g>');
- svg.innerHTML='<defs><radialGradient id="mapbg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#10234a"/><stop offset="1" stop-color="#07122b"/></radialGradient></defs>'+o.join('')+rd.join('')+top.join('')+lab.join('');
+ drawSpeeds(P,W,H);svg.innerHTML=o.join('')+rd.join('')+top.join('')+lab.join('');
 }
+function drawSpeeds(P,W,H){var c=$('spd');c.width=W;c.height=H;var x=c.getContext('2d');x.clearRect(0,0,W,H);if(!TD||!TD.speeds)return;
+ var S=TD.speeds,i,p,sp,r=Math.max(2.2,Math.min(4.5,140/VIEWS[vi].s));
+ for(var pass=0;pass<2;pass++)for(i=0;i<S.length;i++){sp=S[i][2];var slow=sp<75;if((pass===0)===slow)continue;p=P(S[i][0],S[i][1]);if(p[0]<-5||p[0]>W+5||p[1]<-5||p[1]>H+5)continue;
+  x.fillStyle=sp>=75?'rgba(98,150,230,.55)':sp>=50?'#ffd000':sp>=30?'#ff8a00':'#ff2a2a';x.beginPath();x.arc(p[0],p[1],slow?r*1.6:r,0,6.2832);x.fill()}}
 function jamList(){
  var el=$('jams');if(!TD){el.innerHTML='<div class="jm">Loading traffic…</div>';return}
  function km(a,b){var dy=(a[0]-b[0])*110.6,dx=(a[1]-b[1])*111.3*Math.cos(52*Math.PI/180);return Math.sqrt(dx*dx+dy*dy)}
@@ -330,8 +334,8 @@ function jamList(){
  var inc=(TD.incidents||[]).filter(function(n){return n.type!=='Closure'&&km([n.lat,n.lon],[loc.lat,loc.lon])<60});
  var h='';
  if(!list.length&&!inc.length)h='<div class="clear"><b>All clear</b>No jams, closures or incidents on your roads right now.</div>';
- list.slice(0,5).forEach(function(j){var where=j.from===j.to?'near '+j.from:j.from+' – '+j.to;
-  h+='<div class="jm"><span class="sh2">'+esc(j.road)+'</span><div><b style="color:'+LV[j.lv]+'">'+esc(LVTXT[j.lv])+(j.speed&&j.lv<4?' · '+j.speed+' km/h':'')+'</b><i>towards '+esc(j.towards)+' · '+esc(where)+(j.len>=0.5?' · '+j.len+' km':'')+'</i></div></div>'});
+ list.slice(0,5).forEach(function(j){var where=j.from===j.to?'near '+j.from:j.from+' – '+j.to,tw=j.towards?'towards '+j.towards+' · ':'';
+  h+='<div class="jm"><span class="sh2">'+esc(j.road||'Road')+'</span><div><b style="color:'+LV[j.lv]+'">'+esc(LVTXT[j.lv])+(j.speed&&j.lv<4?' · '+j.speed+' km/h':'')+'</b><i>'+esc(tw)+esc(where)+(j.len>=0.5?' · '+j.len+' km':'')+'</i></div></div>'});
  inc.slice(0,3).forEach(function(n){var t=n.type==='Accident'?'Accident':n.sub==='brokenDownVehicle'?'Broken-down vehicle':n.type==='Closure'?'Closure':'Obstruction';
   h+='<div class="jm"><span class="tri">!</span><div><b style="color:#ffb400">'+esc(t)+(n.road?' on '+esc(n.road):'')+'</b><i>near '+esc(n.near)+'</i></div></div>'});
  if(list.length>5)h+='<div class="more2">+ '+(list.length-5)+' more in the region</div>';
@@ -340,8 +344,8 @@ function jamList(){
 }
 function traffic(){fetch(TRAFFIC_URL+'?t='+Math.floor(Date.now()/60000)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){TD=d;drawMap();jamList()}).catch(function(){$('tage').textContent='Traffic data offline, retrying'})}
 var tmr;
-function show(i){vi=(i+VIEWS.length)%VIEWS.length;var v=VIEWS[vi],m=$('map');
- m.style.opacity=0;setTimeout(function(){drawMap();m.style.opacity=1},450);
+function show(i){vi=(i+VIEWS.length)%VIEWS.length;var v=VIEWS[vi],m=$('map'),c=$('spd');
+ m.style.opacity=0;c.style.opacity=0;setTimeout(function(){drawMap();m.style.opacity=1;c.style.opacity=1},450);
  $('maplabel').innerHTML=esc(v.name)+'<small>'+esc(v.sub)+'</small>';
  [].forEach.call(document.querySelectorAll('.shield'),function(s){s.className='shield'+(s.getAttribute('data-r')===v.r?' on':'')});
  var p=$('prog');p.style.transition='none';p.style.width='0';
