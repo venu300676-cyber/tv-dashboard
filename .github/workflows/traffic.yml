@@ -1,33 +1,44 @@
 name: Refresh traffic data
+# One long job refreshes the data every 2 minutes for ~5.5 hours, then starts its successor.
+# The schedule below is only a safety net in case the chain ever breaks.
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
     paths: ['tools/traffic.py', '.github/workflows/traffic.yml']
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: traffic
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
-      - name: Build traffic.json from NDW open data
+      - name: Refresh every 2 minutes
         run: |
-          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/data/sites.json" -o /tmp/sites.json || true
-          SITES_CACHE=/tmp/sites.json python3 tools/traffic.py /tmp/traffic.json
-      - name: Publish to the data branch
+          end=$(( $(date +%s) + 330*60 ))
+          while [ $(date +%s) -lt $end ]; do
+            start=$(date +%s)
+            curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/data/sites.json" -o /tmp/sites.json || true
+            if SITES_CACHE=/tmp/sites.json timeout 300 python3 tools/traffic.py /tmp/traffic.json; then
+              rm -rf /tmp/pub && mkdir /tmp/pub && cd /tmp/pub
+              git init -q -b data
+              cp /tmp/traffic.json /tmp/sites.json .
+              git -c user.name="traffic-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add traffic.json sites.json
+              git -c user.name="traffic-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "traffic $(date -u +%FT%TZ)"
+              git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data || true
+              cd "$GITHUB_WORKSPACE"
+            fi
+            sleep $(( 120 - ( $(date +%s) - start ) > 5 ? 120 - ( $(date +%s) - start ) : 5 ))
+          done
+      - name: Start the next run
+        if: always()
         run: |
-          mkdir /tmp/pub && cd /tmp/pub
-          git init -q -b data
-          cp /tmp/traffic.json /tmp/sites.json .
-          git config user.name "traffic-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add traffic.json sites.json
-          git commit -q -m "traffic $(date -u +%FT%TZ)"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+          curl -fsS -X POST -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/traffic.yml/dispatches" -d '{"ref":"main"}'
