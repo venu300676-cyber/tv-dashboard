@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One-off: motorway geometry for the Netherlands from OpenStreetMap (ODbL) -> roads.json."""
 import json, math, sys, time, urllib.parse, urllib.request
-Q = '[out:json][timeout:300][bbox:50.74,3.3,53.56,7.25];way["highway"~"^(motorway|trunk)$"];out geom tags;'
+Q = '[out:json][timeout:300][bbox:50.74,3.3,53.56,7.25];way["highway"="motorway"];out geom tags;'
 data = None
 for url in ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'] * 2:
     if data: break
@@ -28,7 +28,7 @@ for w in data['elements']:
     if len(g) < 2: continue
     tags = w.get('tags', {})
     ref = (tags.get('ref') or '').split(';')[0].replace(' ', '')
-    pts = dp([(p['lat'], p['lon']) for p in g], 0.0004)
+    pts = dp([(p['lat'], p['lon']) for p in g], 0.0006)
     out.append([ref, 1 if tags.get('highway') == 'motorway' else 0, [round(c, 4) for p in pts for c in p]])
 json.dump({'source': 'OpenStreetMap contributors (ODbL)', 'ways': out}, open(sys.argv[1] if len(sys.argv) > 1 else 'roads.json', 'w'), separators=(',', ':'))
 print('ways', len(out), 'points', sum(len(w[2])//2 for w in out))
