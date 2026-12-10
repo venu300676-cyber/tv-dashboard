@@ -144,14 +144,14 @@ html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-fami
     <div id="mapwrap">
       <canvas id="spd"></canvas><svg id="map" aria-label="Live traffic map"></svg>
       <div id="maplabel">&nbsp;</div>
-      <div id="legend">Speed<i style="background:#ffd000"></i>50–75<i style="background:#ff8a00"></i>30–50<i style="background:#ff2a2a"></i>under 30 or lanes closed<span class="tri sm">!</span>incident</div>
+      <div id="legend">Speed<i style="background:#ffd000"></i>45–70<i style="background:#ff8a00"></i>25–45<i style="background:#ff2a2a"></i>under 25 or lanes closed<span class="tri sm">!</span>incident</div>
       <aside id="side2"><h4>On your roads now</h4><div id="jams"></div><div id="tage"></div></aside>
     </div>
   </section>
   <nav id="dock" aria-label="TV apps"></nav>
   </section>
   <section id="days" class="card"></section>
-  <div id="src">Weather and air: Open-Meteo · Traffic: Rijkswaterstaat matrix signs and incidents via NDW open data</div>
+  <div id="src">Weather and air: Open-Meteo · Traffic: Rijkswaterstaat matrix signs, road sensors and incidents (NDW open data) · Map: © OpenStreetMap contributors</div>
   <div id="drawer"><div id="drawerbox"></div></div>
   <form id="lf" method="post" target="tvlaunch" style="display:none"></form>
   <button id="gear" type="button">Settings (press S)</button>
@@ -286,7 +286,7 @@ var MYROADS=['A2','A50','A67','A58','A59','A73','A12','A27','A16','A1','A15','A2
 var PLACES=[["Amsterdam",52.37,4.90],["Utrecht",52.09,5.12],["Eindhoven",51.44,5.47],["Den Bosch",51.69,5.30],["Nijmegen",51.84,5.85],["Arnhem",51.98,5.91],["Apeldoorn",52.21,5.97],["Tilburg",51.56,5.08],["Breda",51.59,4.78],["Venlo",51.37,6.17],["Helmond",51.48,5.66],["Oss",51.76,5.52],["Veghel",51.62,5.55],["Uden",51.66,5.62],["Boxtel",51.59,5.33],["Vught",51.65,5.29],["Zaltbommel",51.81,5.25],["Culemborg",51.96,5.23],["Ede",52.04,5.66],["Veenendaal",52.03,5.56],["Tiel",51.89,5.43],["Gorinchem",51.83,4.97],["Waalwijk",51.69,5.07],["Best",51.51,5.39],["Son",51.51,5.49],["Veldhoven",51.42,5.40],["Cuijk",51.73,5.88],["Boxmeer",51.65,5.95],["Venray",51.53,5.98],["Weert",51.25,5.71],["Amersfoort",52.16,5.39],["Wijchen",51.81,5.73],["Oirschot",51.50,5.31],["Rosmalen",51.72,5.36],["Zevenaar",51.93,6.07],["Deventer",52.25,6.16],["Zwolle",52.51,6.09],["Dordrecht",51.81,4.67],["Rotterdam",51.92,4.48],["Roermond",51.19,5.99]];
 var LV=[null,'#ffd000','#ff8a00','#ff2a2a','#ff2a2a','#b80000'];
 var LVTXT=['','Slower traffic','Busy, 70 km/h','Queue','Lanes closed','Road closed'];
-var TD=null,DWELL=40000,vi=-1,touring=store('tvdash.tour');if(touring===null)touring=true;
+var RW=null,TD=null,DWELL=40000,vi=-1,touring=store('tvdash.tour');if(touring===null)touring=true;
 var roadsTour=[];VIEWS.forEach(function(v){if(roadsTour.indexOf(v.r)<0)roadsTour.push(v.r)});
 $('shields').innerHTML=roadsTour.map(function(r){return '<button class="shield" type="button" data-r="'+r+'">'+r+'</button>'}).join('');
 function proj(v,W,H){var k=W/(2*v.s),c=Math.cos(v.lat*Math.PI/180);return function(lat,lon){return [W/2+(lon-v.lon)*111.32*c*k,H/2-(lat-v.lat)*110.57*k]}}
@@ -297,19 +297,23 @@ function drawMap(){
  /* grid lines like a navigator */
  for(var gx=0;gx<W;gx+=80)o.push('<line x1="'+gx+'" y1="0" x2="'+gx+'" y2="'+H+'" stroke="rgba(255,255,255,.035)"/>');
  for(var gy=0;gy<H;gy+=80)o.push('<line x1="0" y1="'+gy+'" x2="'+W+'" y2="'+gy+'" stroke="rgba(255,255,255,.035)"/>');
+ if(RW){RW.ways.forEach(function(w){var c=w[2],pts=[],inview=false;for(var q=0;q<c.length;q+=2){var p=P(c[q],c[q+1]);pts.push(f1(p[0])+','+f1(p[1]));if(p[0]>-50&&p[0]<W+50&&p[1]>-50&&p[1]<H+50)inview=true}
+   if(!inview)return;var mine=MYROADS.indexOf(w[0])>=0;
+   rd.push('<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+(w[1]?(mine?'#4d74b8':'#35548a'):'#2a4170')+'" stroke-width="'+(w[1]?(mine?8:6):3.5)+'" stroke-linecap="round" stroke-linejoin="round"/>');
+   if(w[1]&&/^A\d+$/.test(w[0])&&!shield[w[0]]&&c.length>=4){var mid=Math.floor(c.length/4)*2,mp=P(c[mid],c[mid+1]);if(mp[0]>40&&mp[0]<W-40&&mp[1]>40&&mp[1]<H-40)shield[w[0]]=mp}})}
  if(TD){var R=TD.roads,k,key;
   for(key in R){var parts=key.split('|'),road=parts[0],cw=parts[1],L=R[key];if(cw!=='R'&&cw!=='L')continue;
    var isA=road.charAt(0)==='A',mine=MYROADS.indexOf(road)>=0,base=[],seg=[];
    for(k=0;k<L.length;k++){var p=P(L[k][1],L[k][2]);L[k].p=p;
     if(k>0&&Math.abs(L[k][0]-L[k-1][0])>3){if(seg.length>1)base.push(seg);seg=[]}seg.push(p)}
    if(seg.length>1)base.push(seg);
-   base.forEach(function(s){var d=s.map(function(p){return f1(p[0])+','+f1(p[1])}).join(' ');
+   if(!RW)base.forEach(function(s){var d=s.map(function(p){return f1(p[0])+','+f1(p[1])}).join(' ');
     rd.push('<polyline points="'+d+'" fill="none" stroke="'+(isA?'#3a5a92':'#2a3f66')+'" stroke-width="'+(isA?(mine?9:7):4)+'" stroke-linecap="round" stroke-linejoin="round"/>')});
    /* coloured overlay, pushed to the driving side */
    for(k=1;k<L.length;k++){var a=L[k-1],b=L[k],lv=Math.max(a[3],b[3]);if(!lv||Math.abs(b[0]-a[0])>3)continue;
     var dx=b.p[0]-a.p[0],dy=b.p[1]-a.p[1],len=Math.sqrt(dx*dx+dy*dy)||1,dir=(cw==='R'?1:-1)*(b[0]>a[0]?1:-1),ox=-dy/len*4*dir,oy=dx/len*4*dir;
     top.push('<line x1="'+f1(a.p[0]+ox)+'" y1="'+f1(a.p[1]+oy)+'" x2="'+f1(b.p[0]+ox)+'" y2="'+f1(b.p[1]+oy)+'" stroke="'+LV[lv]+'" stroke-width="'+(lv>=3?8:6)+'" stroke-linecap="round"/>')}
-   if(isA&&!shield[road]){for(var z=Math.floor(L.length/2),zz=0;zz<L.length;zz++){var mid=L[(z+zz)%L.length];if(mid.p[0]>40&&mid.p[0]<W-40&&mid.p[1]>40&&mid.p[1]<H-40){shield[road]=mid.p;break}}}
+   if(!RW&&isA&&!shield[road]){for(var z=Math.floor(L.length/2),zz=0;zz<L.length;zz++){var mid=L[(z+zz)%L.length];if(mid.p[0]>40&&mid.p[0]<W-40&&mid.p[1]>40&&mid.p[1]<H-40){shield[road]=mid.p;break}}}
   }
   (TD.incidents||[]).forEach(function(n){if(n.type==='Closure'&&n.sub==='roadworks')return;var p=P(n.lat,n.lon);if(p[0]<0||p[0]>W||p[1]<0||p[1]>H)return;
    top.push('<g transform="translate('+f1(p[0])+' '+f1(p[1])+')"><path d="M0 -15 L14 10 L-14 10Z" fill="#ffb400" stroke="#050d1f" stroke-width="2"/><rect x="-1.6" y="-7" width="3.2" height="9" fill="#050d1f"/><rect x="-1.6" y="4" width="3.2" height="3" fill="#050d1f"/></g>')});
@@ -324,8 +328,8 @@ function drawMap(){
 }
 function drawSpeeds(P,W,H){var c=$('spd');c.width=W;c.height=H;var x=c.getContext('2d');x.clearRect(0,0,W,H);if(!TD||!TD.speeds)return;
  var S=TD.speeds,i,p,sp,r=Math.max(2.2,Math.min(4.5,140/VIEWS[vi].s));
- for(var pass=0;pass<2;pass++)for(i=0;i<S.length;i++){sp=S[i][2];var slow=sp<75;if((pass===0)===slow)continue;p=P(S[i][0],S[i][1]);if(p[0]<-5||p[0]>W+5||p[1]<-5||p[1]>H+5)continue;
-  x.fillStyle=sp>=75?'rgba(98,150,230,.55)':sp>=50?'#ffd000':sp>=30?'#ff8a00':'#ff2a2a';x.beginPath();x.arc(p[0],p[1],slow?r*1.6:r,0,6.2832);x.fill()}}
+ for(var pass=0;pass<2;pass++)for(i=0;i<S.length;i++){sp=S[i][2];var slow=sp<70;if(!slow||(pass===0)!==(sp>=45))continue;p=P(S[i][0],S[i][1]);if(p[0]<-5||p[0]>W+5||p[1]<-5||p[1]>H+5)continue;
+  x.fillStyle=sp>=45?'#ffd000':sp>=25?'#ff8a00':'#ff2a2a';x.beginPath();x.arc(p[0],p[1],slow?r*1.6:r,0,6.2832);x.fill()}}
 function jamList(){
  var el=$('jams');if(!TD){el.innerHTML='<div class="jm">Loading traffic…</div>';return}
  function km(a,b){var dy=(a[0]-b[0])*110.6,dx=(a[1]-b[1])*111.3*Math.cos(52*Math.PI/180);return Math.sqrt(dx*dx+dy*dy)}
@@ -353,7 +357,7 @@ function show(i){vi=(i+VIEWS.length)%VIEWS.length;var v=VIEWS[vi],m=$('map'),c=$
  if(touring){setTimeout(function(){p.style.transition='width '+DWELL+'ms linear';p.style.width='100%'},50);tmr=setTimeout(function(){show(vi+1)},DWELL)}
 }
 $('shields').addEventListener('click',function(e){var r=e.target.getAttribute('data-r');if(!r)return;for(var k=1;k<=VIEWS.length;k++){var j=(vi+k)%VIEWS.length;if(VIEWS[j].r===r){show(j);return}}});
-show(0);traffic();setInterval(traffic,2*60*1000);
+show(0);fetch('roads.json').then(function(r){return r.json()}).then(function(d){RW=d;drawMap()}).catch(function(){});traffic();setInterval(traffic,2*60*1000);
 
 /* ---- app dock: launches TV apps through the TV's local REST API ---- */
 var TV=P.get('tv')||store('tvdash.tv')||'192.168.1.176';

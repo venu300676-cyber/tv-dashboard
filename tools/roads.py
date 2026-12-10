@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """One-off: motorway geometry for the Netherlands from OpenStreetMap (ODbL) -> roads.json."""
 import json, math, sys, time, urllib.parse, urllib.request
-Q = '[out:json][timeout:300];area["ISO3166-1"="NL"][admin_level=2]->.nl;way["highway"~"^(motorway|trunk)$"](area.nl);out geom tags;'
-for url in ('https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'):
+Q = '[out:json][timeout:300][bbox:50.74,3.3,53.56,7.25];way["highway"~"^(motorway|trunk)$"];out geom tags;'
+data = None
+for url in ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'] * 2:
+    if data: break
     try:
         req = urllib.request.Request(url, data=urllib.parse.urlencode({'data': Q}).encode(), headers={'User-Agent': 'tv-dashboard-roads/1.0'})
         data = json.load(urllib.request.urlopen(req, timeout=400)); break
