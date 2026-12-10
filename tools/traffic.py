@@ -217,8 +217,88 @@ try:
 except Exception as ex:  # incidents are a bonus; keep the jam data
     print('incidents skipped:', ex)
 
-out = {'generated': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'roads': roads, 'jams': jams, 'incidents': inc,
+# ---------- 6. measured speeds from road loops (all motorways, every minute) ----------
+import os
+SITES = os.environ.get('SITES_CACHE', 'sites.json')
+def load_sites():
+    try:
+        d = json.load(open(SITES))
+        if time.time() - d.get('t', 0) < 86400 and d.get('s'):
+            return d['s']
+    except Exception:
+        pass
+    print('rebuilding measurement site cache')
+    raw = get('measurement_current.xml.gz')
+    out = {}
+    cur = None; name = ''; lat = lon = None; equip = ''; side = ''; has_speed = False
+    rx = re.compile(r'<measurementSiteRecord id="([^"]+)"|<measurementSiteName><values><value[^>]*>([^<]*)|<locationForDisplay><latitude>([^<]+)</latitude><longitude>([^<]+)</longitude>|<measurementEquipmentTypeUsed><values><value[^>]*>([^<]*)|<measurementSide>([^<]+)|<specificMeasurementValueType>trafficSpeed<|</measurementSiteRecord>')
+    def finish():
+        if cur and lat is not None and has_speed and equip != 'fcd':
+            m = re.match(r'^(?:([AN])\s?(\d+)|(\d+))\b', name.strip())
+            road = (m.group(1) + m.group(2)) if m and m.group(1) else ('A' + m.group(3) if m and m.group(3) and int(m.group(3)) < 100 else '')
+            out[cur] = [round(lat, 5), round(lon, 5), road, side[:1] if side else '']
+    with gzip.GzipFile(fileobj=io.BytesIO(raw)) as fh:
+        buf = ''
+        while True:
+            chunk = fh.read(8 << 20)
+            if not chunk: break
+            buf += chunk.decode('utf-8', 'ignore')
+            cut = buf.rfind('</measurementSiteRecord>')
+            if cut < 0: continue
+            cut += len('</measurementSiteRecord>')
+            for m in rx.finditer(buf[:cut]):
+                g1, g2, g3, g4, g5, g6 = m.groups()
+                if g1: cur, name, lat, lon, equip, side, has_speed = g1, '', None, None, '', '', False
+                elif g2 is not None: name = g2
+                elif g3: lat, lon = float(g3), float(g4)
+                elif g5 is not None: equip = g5
+                elif g6: side = g6
+                elif m.group(0).startswith('<specific'): has_speed = True
+                else: finish(); cur = None
+            buf = buf[cut:]
+    json.dump({'t': time.time(), 's': out}, open(SITES, 'w'), separators=(',', ':'))
+    return out
+
+speeds = []
+try:
+    sites = load_sites()
+    ts = gzip.decompress(get('trafficspeed.xml.gz')).decode('utf-8')
+    for m in re.finditer(r'<measurementSiteReference id="([^"]+)"(.*?)</siteMeasurements>', ts, re.S):
+        sid = m.group(1)
+        if sid not in sites: continue
+        tot = n = 0
+        for v in re.finditer(r'numberOfInputValuesUsed="(\d+)"><speed>(-?\d+)', m.group(2)):
+            k, sp = int(v.group(1)), int(v.group(2))
+            if k > 0 and sp >= 0: tot += sp * k; n += k
+        if n:
+            s = sites[sid]; speeds.append([s[0], s[1], round(tot / n), s[2]])
+except Exception as ex:
+    print('speeds skipped:', ex)
+
+# slow clusters (< 50 km/h) become jams too
+slow = [p for p in speeds if p[2] < 50]
+used = set()
+for i, p in enumerate(slow):
+    if i in used: continue
+    grp = [i]; used.add(i); k = 0
+    while k < len(grp):
+        a = slow[grp[k]]
+        for j, q in enumerate(slow):
+            if j not in used and dist((a[0], a[1]), (q[0], q[1])) < 1.2:
+                used.add(j); grp.append(j)
+        k += 1
+    if len(grp) < 3: continue
+    pts_ = [slow[g] for g in grp]
+    ext = max(dist((x[0], x[1]), (y[0], y[1])) for x in pts_ for y in pts_)
+    road = max(set(x[3] for x in pts_), key=lambda r: sum(1 for x in pts_ if x[3] == r))
+    c = pts_[len(pts_)//2]
+    jams.append({'road': road or '', 'cw': '', 'from': near((c[0], c[1])), 'to': near((c[0], c[1])), 'towards': '',
+                 'km': [], 'len': round(ext, 1), 'lv': 3, 'speed': min(x[2] for x in pts_), 'flash': False,
+                 'lat': c[0], 'lon': c[1], 'measured': True})
+
+jams.sort(key=lambda j: (-j['lv'], -j['len']))
+out = {'generated': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'roads': roads, 'jams': jams, 'speeds': speeds, 'incidents': inc,
        'source': 'NDW open data (Rijkswaterstaat matrix signs, actueel beeld)'}
 with open(OUT, 'w') as f:
     json.dump(out, f, separators=(',', ':'))
-print('signs', len(signs), 'states', len(state), 'gantries', sum(len(v) for v in roads.values()), 'jams', len(jams), 'incidents', len(inc))
+print('speeds', len(speeds), 'signs', len(signs), 'states', len(state), 'gantries', sum(len(v) for v in roads.values()), 'jams', len(jams), 'incidents', len(inc))
