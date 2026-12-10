@@ -358,7 +358,7 @@ function show(i){vi=(i+VIEWS.length)%VIEWS.length;var v=VIEWS[vi],m=$('map'),c=$
  if(touring){setTimeout(function(){p.style.transition='width '+DWELL+'ms linear';p.style.width='100%'},50);tmr=setTimeout(function(){show(vi+1)},DWELL)}
 }
 $('shields').addEventListener('click',function(e){var r=e.target.getAttribute('data-r');if(!r)return;for(var k=1;k<=VIEWS.length;k++){var j=(vi+k)%VIEWS.length;if(VIEWS[j].r===r){show(j);return}}});
-show(0);fetch('roads.json').then(function(r){return r.json()}).then(function(d){RW=d;drawMap()}).catch(function(){});traffic();setInterval(traffic,2*60*1000);
+show(0);(function(){var x=new XMLHttpRequest();x.open('GET','roads.json');x.onload=function(){try{RW=JSON.parse(x.responseText);drawMap()}catch(e){}};x.send()})();traffic();setInterval(traffic,2*60*1000);
 
 /* ---- app dock: launches TV apps through the TV's local REST API ---- */
 var TV=P.get('tv')||store('tvdash.tv')||'192.168.1.176';
