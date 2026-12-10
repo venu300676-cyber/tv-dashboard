@@ -269,8 +269,9 @@ try:
         sid = m.group(1)
         if sid not in sites: continue
         tot = n = 0
-        for v in re.finditer(r'numberOfInputValuesUsed="(\d+)"><speed>(-?\d+)', m.group(2)):
-            k, sp = int(v.group(1)), int(v.group(2))
+        for v in re.finditer(r'<averageVehicleSpeed([^>]*)>\s*<speed>(-?[\d.]+)', m.group(2)):
+            nk = re.search(r'numberOfInputValuesUsed="(\d+)"', v.group(1))
+            k, sp = (int(nk.group(1)) if nk else 1), float(v.group(2))
             if k > 0 and sp >= 0: tot += sp * k; n += k
         if n:
             s = sites[sid]; speeds.append([s[0], s[1], round(tot / n), s[2]])
@@ -303,4 +304,4 @@ out = {'generated': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), '
        'source': 'NDW open data (Rijkswaterstaat matrix signs, actueel beeld)'}
 with open(OUT, 'w') as f:
     json.dump(out, f, separators=(',', ':'))
-print('speeds', len(speeds), 'signs', len(signs), 'states', len(state), 'gantries', sum(len(v) for v in roads.values()), 'jams', len(jams), 'incidents', len(inc))
+print('speed blocks', len(re.findall(r'<averageVehicleSpeed', ts)) if 'ts' in dir() else -1, 'speeds', len(speeds), 'signs', len(signs), 'states', len(state), 'gantries', sum(len(v) for v in roads.values()), 'jams', len(jams), 'incidents', len(inc))
