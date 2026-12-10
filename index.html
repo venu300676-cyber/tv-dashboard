@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home TV dashboard</title>
+<meta name="claude:search" content="A full-screen living-room TV dashboard styled like Dutch motorway signage: a huge clock, current weather, rain for the next two hours, hourly and five-day forecasts, air quality and UV, and a live traffic map that tours motorway corridors such as the A2 and A50. Also known as a wall display, kiosk screen or smart-home info board.">
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, confident, readable from the sofa at four metres; a motorway at night.
+   IDEA: a Rijkswaterstaat gantry sign: deep sign-blue panels, white condensed lettering, red A-road shields.
+   PICTURE: the live traffic map, framed under a gantry of road shields that light up as it tours each corridor.
+   COLOUR and TYPE: night navy #050d1f, sign blue #0a3a8c, white, shield red #d5202a, amber #ffb400 for warnings; Barlow Condensed + Barlow.
+   LAYOUT: a fixed 1920x1080 stage scaled to the screen; left column time and weather, right the map, base row forecast and air. */
+:root{--night:#050d1f;--panel:#0b1d44;--sign:#0a3a8c;--sign2:#0d47a8;--ink:#fff;--dim:#9fb3d9;--red:#d5202a;--amber:#ffb400;--green:#2bd47d;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-family:Barlow,"Segoe UI",Roboto,Arial,sans-serif}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:radial-gradient(1200px 700px at 15% -10%,#13306e 0%,transparent 60%),radial-gradient(900px 600px at 110% 110%,#0c2a63 0%,transparent 60%),var(--night);display:grid;grid-template-columns:620px 1fr;grid-template-rows:minmax(0,1fr) 236px;grid-gap:24px;padding:28px 32px 26px}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:22px;position:relative;overflow:hidden}
+.lab{font-size:22px;letter-spacing:.02em;color:var(--dim);font-weight:500}
+/* left column */
+#left{grid-row:1/2;display:flex;flex-direction:column}
+#clock{padding:6px 6px 0}
+#time{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:176px;line-height:.86;letter-spacing:-2px;white-space:nowrap}
+#time small{font-size:64px;color:var(--dim);font-weight:500;margin-left:10px;letter-spacing:0}
+#date{font-size:34px;font-weight:500;margin-top:10px}
+#date span{color:var(--dim)}
+#now{margin-top:18px;flex:1;padding:20px 26px;display:flex;flex-direction:column}
+#now .sky{position:absolute;left:0;top:0;right:0;bottom:0;z-index:0;transition:background 2s}
+#now>*:not(.sky){position:relative;z-index:1}
+#place{font-size:26px;font-weight:600;display:flex;align-items:center}
+#place .pin{width:14px;height:14px;border-radius:50%;background:var(--amber);margin-right:12px;box-shadow:0 0 0 6px rgba(255,180,0,.2)}
+#place .upd{margin-left:auto;font-size:20px;color:var(--dim);font-weight:400}
+.nowrow{display:flex;align-items:center;margin-top:8px}
+#nowicon{width:128px;height:128px;margin-right:10px;flex:none}
+#nowtemp{font-family:"Barlow Condensed",sans-serif;font-size:132px;font-weight:600;line-height:1}
+#nowtemp sup{font-size:54px;vertical-align:top;position:relative;top:16px;color:var(--dim)}
+#nowside{margin-left:22px}
+#nowtxt{font-size:36px;font-weight:600;line-height:1.1}
+#nowfeel{white-space:pre-line;font-size:23px;color:var(--dim);margin-top:6px;line-height:1.3}
+.facts{display:grid;grid-template-columns:1fr 1fr 1fr;grid-gap:10px;margin-top:12px}
+.fact{background:rgba(0,0,0,.22);border-radius:14px;padding:8px 14px}
+.fact b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:34px;font-weight:600;line-height:1.1;white-space:nowrap}
+.fact i{font-style:normal;font-size:18px;color:var(--dim);white-space:nowrap}
+#rain{margin-top:auto;padding-top:12px}
+#rainsum{font-size:26px;font-weight:600;margin-bottom:8px}
+#rainbars{display:flex;align-items:flex-end;height:64px;border-bottom:2px solid var(--line)}
+#rainbars div{flex:1;margin:0 3px;background:linear-gradient(180deg,#6fc3ff,#2a7fff);border-radius:6px 6px 0 0;min-height:3px;transition:height 1s}
+#rainticks{display:flex;justify-content:space-between;font-size:18px;color:var(--dim);margin-top:6px}
+/* rain animation */
+.drops{position:absolute;left:0;top:0;right:0;bottom:0;z-index:0;opacity:0;transition:opacity 2s;background-image:linear-gradient(105deg,transparent 48%,rgba(170,210,255,.35) 50%,transparent 52%);background-size:26px 60px;animation:fall .6s linear infinite}
+.raining .drops{opacity:.55}
+@keyframes fall{from{background-position:0 0}to{background-position:-12px 60px}}
+/* traffic */
+#right{grid-row:1/2;display:flex;flex-direction:column}
+#traffic{flex:1;display:flex;flex-direction:column;padding:0}
+#dock{display:flex;margin-top:20px;height:112px}
+.app{flex:1;margin-left:16px;border-radius:18px;border:3px solid transparent;display:flex;align-items:center;justify-content:center;font:600 30px Barlow,sans-serif;color:#fff;white-space:nowrap;cursor:pointer;transition:transform .2s,border-color .2s;outline:none}
+.app:first-child{margin-left:0}
+.app svg{height:54px;width:auto;margin-right:14px}
+.app:focus,.app:hover{transform:translateY(-6px);border-color:#fff}
+.app.sent{border-color:var(--amber)}
+#appmsg{position:absolute;right:32px;top:930px;font-size:20px;color:var(--amber)}
+#gantry{background:linear-gradient(180deg,var(--sign2),var(--sign));padding:18px 24px 16px;border-bottom:4px solid #fff;display:flex;align-items:center;position:relative}
+#gantry h2{font-family:"Barlow Condensed",sans-serif;font-size:44px;font-weight:600;line-height:1;margin-right:26px;white-space:nowrap}
+#gantry h2 span{display:block;font-size:24px;font-weight:500;color:#cfe0ff;margin-top:4px}
+#shields{display:flex;flex-wrap:wrap;flex:1;justify-content:flex-end}
+.shield{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:30px;color:#fff;background:var(--red);border:3px solid #fff;border-radius:9px;padding:2px 14px;margin:4px 0 4px 10px;opacity:.6;transition:all .5s;cursor:pointer;outline:none}
+.shield.on{opacity:1;transform:scale(1.12);box-shadow:0 0 0 4px rgba(255,255,255,.25),0 6px 18px rgba(0,0,0,.4)}
+.shield:focus{box-shadow:0 0 0 5px var(--amber)}
+#prog{position:absolute;left:0;bottom:-4px;height:4px;background:var(--amber);width:0}
+#mapwrap{flex:1;position:relative;background:#0d1a33}
+#mapwrap iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;transition:opacity 1.2s}
+#maplabel{position:absolute;left:22px;bottom:22px;background:rgba(5,13,31,.88);border:2px solid #fff;border-radius:12px;padding:10px 18px;font-size:30px;font-weight:600;z-index:3}
+#maplabel small{display:block;font-size:20px;color:var(--dim);font-weight:500}
+#legend{position:absolute;right:22px;bottom:22px;background:rgba(5,13,31,.88);border-radius:12px;padding:10px 16px;font-size:19px;z-index:3;display:flex;align-items:center}
+#legend i{display:inline-block;width:30px;height:8px;border-radius:4px;margin:0 8px 0 14px}
+/* bottom row */
+#days{grid-column:1/3;grid-row:2/3;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-gap:0;padding:18px 10px 14px}
+.hr,.dy{text-align:center;padding:0 4px;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center}
+.hr:last-child,.dy:last-child{border-right:0}
+.hr .t,.dy .t{font-size:22px;color:var(--dim);font-weight:500;white-space:nowrap}
+.hr svg,.dy svg{width:70px;height:70px;margin:4px 0 2px}
+.hr b,.dy b{font-family:"Barlow Condensed",sans-serif;font-size:42px;font-weight:600;line-height:1}
+.dy b em{font-style:normal;color:var(--dim);font-size:32px;margin-left:6px}
+.pp{font-size:19px;color:#8cc8ff;margin-top:6px;white-space:nowrap;min-height:22px}
+.sep{border-right:3px solid rgba(255,255,255,.3)!important}
+#side{position:absolute;right:56px;top:40px}
+/* settings */
+#gear{position:absolute;right:32px;bottom:6px;font-size:16px;color:rgba(255,255,255,.35);background:none;border:0;cursor:pointer;font-family:inherit}
+#gear:focus{color:var(--amber);outline:none}
+#src{position:absolute;left:34px;bottom:4px;font-size:15px;color:rgba(255,255,255,.35)}
+#set{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:9}
+#set.open{display:flex}
+#setbox{background:var(--panel);border:2px solid #fff;border-radius:22px;padding:34px 40px;width:900px}
+#setbox h3{font-family:"Barlow Condensed",sans-serif;font-size:46px;margin-bottom:16px}
+#setbox input{font:inherit;font-size:30px;padding:12px 16px;border-radius:12px;border:2px solid var(--line);background:#06122b;color:#fff;width:560px}
+#setbox button{font:inherit;font-size:26px;font-weight:600;padding:12px 20px;border-radius:12px;border:2px solid transparent;background:var(--sign2);color:#fff;margin:6px 8px 6px 0;cursor:pointer}
+#setbox button:focus,#setbox input:focus{outline:none;border-color:var(--amber)}
+#results{margin-top:14px;min-height:60px}
+.msg{font-size:24px;color:var(--dim);margin-top:10px}
+.err{color:var(--amber)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <section id="left">
+    <div id="clock"><div id="time" class="cond">--:--</div><div id="date">&nbsp;</div></div>
+    <div id="now" class="card">
+      <div class="sky" id="sky"></div><div class="drops"></div>
+      <div id="place"><i class="pin"></i><span id="placename">Loading weather…</span><span class="upd" id="upd"></span></div>
+      <div class="nowrow"><div id="nowicon"></div><div id="nowtemp">--</div><div id="nowside"><div id="nowtxt">&nbsp;</div><div id="nowfeel">&nbsp;</div></div></div>
+      <div class="facts" id="facts"></div>
+      <div id="rain"><div id="rainsum">&nbsp;</div><div id="rainbars"></div><div id="rainticks"></div></div>
+    </div>
+  </section>
+  <section id="right">
+  <section id="traffic" class="card">
+    <div id="gantry"><h2>Live traffic<span id="sub">Jams, closures and incidents</span></h2><div id="shields"></div><div id="prog"></div></div>
+    <div id="mapwrap">
+      <iframe id="mapA" title="Live traffic map" allowfullscreen></iframe>
+      <iframe id="mapB" title="Live traffic map" allowfullscreen style="opacity:0"></iframe>
+      <div id="maplabel">&nbsp;</div>
+      <div id="legend">Traffic<i style="background:#ffd000"></i>slow<i style="background:#ff7a00"></i>queue<i style="background:#e0101a"></i>standstill</div>
+    </div>
+  </section>
+  <nav id="dock" aria-label="TV apps"></nav>
+  </section>
+  <section id="days" class="card"></section>
+  <div id="src">Weather and air: Open-Meteo · Traffic: Waze live map</div>
+  <form id="lf" method="post" target="tvlaunch" style="display:none"></form>
+  <button id="gear" type="button">Settings (press S)</button>
+  <div id="set"><div id="setbox">
+    <h3>Weather location</h3>
+    <input id="q" type="text" placeholder="Town, for example Veghel" autocomplete="off">
+    <button id="go" type="button">Search</button>
+    <div id="results"></div>
+    <div class="msg">Quick picks</div><div id="picks"></div>
+    <div class="msg">Traffic tour: <button id="tour" type="button"></button> <button id="close" type="button">Close</button></div>
+  </div></div>
+</div>
+<script>
+(function(){
+var TZ='Europe/Amsterdam';
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+
+/* ---- fit 1920x1080 stage to any screen ---- */
+function fit(){var s=Math.min(innerWidth/1920,innerHeight/1080),st=$('stage');st.style.transform='scale('+s+')';st.style.left=((innerWidth-1920*s)/2)+'px';st.style.top=((innerHeight-1080*s)/2)+'px'}
+addEventListener('resize',fit);fit();
+
+/* ---- location (URL ?lat=&lon=&name= overrides, then saved, then default) ---- */
+var P=new URLSearchParams(location.search);
+var PICKS=[["Eindhoven",51.4416,5.4697],["'s-Hertogenbosch",51.6978,5.3037],["Veghel",51.6167,5.5486],["Oss",51.765,5.5181],["Nijmegen",51.8426,5.8546],["Arnhem",51.9851,5.8987],["Utrecht",52.0907,5.1214],["Amsterdam",52.3676,4.9041]];
+var loc=store('tvdash.loc')||{name:'Eindhoven',lat:51.4416,lon:5.4697};
+if(P.get('lat')&&P.get('lon'))loc={name:P.get('name')||'Home',lat:+P.get('lat'),lon:+P.get('lon')};
+
+/* ---- clock ---- */
+var fmtT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+var fmtD=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'numeric',month:'long'});
+function parts(d){var o={};new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(d).forEach(function(p){o[p.type]=p.value});if(o.hour==='24')o.hour='00';return o}
+function localISO(d){var o=parts(d);return o.year+'-'+o.month+'-'+o.day+'T'+o.hour+':'+o.minute}
+function isoWeek(d){var o=parts(d),t=new Date(Date.UTC(+o.year,+o.month-1,+o.day)),n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);var y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)}
+function tick(){var d=new Date(),t=fmtT.format(d).split(':');$('time').innerHTML=t[0]+':'+t[1]+'<small>'+t[2]+'</small>';$('date').innerHTML=esc(fmtD.format(d))+' <span>· week '+isoWeek(d)+'</span>'}
+tick();setInterval(tick,1000);
+
+/* ---- weather icons (inline SVG) ---- */
+var SUN='<circle cx="50" cy="50" r="18" fill="#ffd23f"/><g stroke="#ffd23f" stroke-width="6" stroke-linecap="round">'+[0,45,90,135,180,225,270,315].map(function(a){var r=a*Math.PI/180;return '<line x1="'+(50+28*Math.cos(r)).toFixed(1)+'" y1="'+(50+28*Math.sin(r)).toFixed(1)+'" x2="'+(50+38*Math.cos(r)).toFixed(1)+'" y2="'+(50+38*Math.sin(r)).toFixed(1)+'"/>'}).join('')+'</g>';
+var MOON='<path d="M58 22a28 28 0 1 0 22 42A24 24 0 0 1 58 22z" fill="#e8edff"/>';
+function CLOUD(x,y,s,c){return '<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M26 70h48a18 18 0 0 0 0-36 24 24 0 0 0-46-4A20 20 0 0 0 26 70z" fill="'+c+'"/><path d="M26 70h48a18 18 0 0 0 4-.5" stroke="rgba(0,0,0,.15)" stroke-width="4" fill="none"/></g>'}
+function icon(code,day){var c=code,body;
+ var sm=day?'<g transform="translate(-14 -16) scale(.8)">'+SUN+'</g>':'<g transform="translate(-10 -12) scale(.8)">'+MOON+'</g>';
+ if(c===0||c===1)body=day?SUN:MOON;
+ else if(c===2)body=sm+CLOUD(8,8,.85,'#f2f5fb');
+ else if(c===3)body=CLOUD(-14,-6,.8,'#8d9bb5')+CLOUD(4,6,.95,'#dfe5f0');
+ else if(c===45||c===48)body=CLOUD(0,-8,.95,'#b8c2d6')+'<g stroke="#b8c2d6" stroke-width="6" stroke-linecap="round"><line x1="18" y1="78" x2="82" y2="78"/><line x1="26" y1="90" x2="74" y2="90"/></g>';
+ else if((c>=71&&c<=77)||c===85||c===86)body=CLOUD(0,-12,.95,'#e6ebf5')+'<g fill="#fff">'+[[30,80],[50,88],[70,80],[40,96],[60,96]].map(function(p){return '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="5"/>'}).join('')+'</g>';
+ else if(c>=95)body=CLOUD(0,-12,.95,'#7d8aa6')+'<path d="M52 62l-14 22h12l-6 16 20-26H52l6-12z" fill="#ffd23f"/>';
+ else if(c>=51){var n=c>=63||c===65||c===82?4:3;body=CLOUD(0,-12,.95,c>=63?'#9aa8c2':'#dfe5f0')+'<g stroke="#6fc3ff" stroke-width="6" stroke-linecap="round">'+[30,46,62,78].slice(0,n).map(function(x){return '<line x1="'+x+'" y1="76" x2="'+(x-6)+'" y2="92"/>'}).join('')+'</g>'}
+ else body=CLOUD(0,0,.95,'#dfe5f0');
+ return '<svg viewBox="0 0 100 100" aria-hidden="true">'+body+'</svg>'}
+var WTXT={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Heavy showers',82:'Violent showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunder and hail',99:'Thunder and hail'};
+function bft(k){var b=[1,6,12,20,29,39,50,62,75,89,103,118];for(var i=0;i<b.length;i++)if(k<b[i])return i;return 12}
+function compass(d){return ['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8]}
+function hm(s){return s.slice(11,16)}
+function skyFor(code,day){if(!day)return 'linear-gradient(160deg,#0b1d4a 0%,#06102a 70%)';if(code<=1)return 'linear-gradient(160deg,#1d63c9 0%,#0d2f6e 75%)';if(code===2)return 'linear-gradient(160deg,#2a5ca8 0%,#10285a 75%)';if(code>=95)return 'linear-gradient(160deg,#2b2f4a 0%,#0c1124 75%)';return 'linear-gradient(160deg,#3b4d70 0%,#132040 75%)'}
+
+/* ---- weather ---- */
+function weather(){
+ var u='https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+'&timezone='+encodeURIComponent(TZ)+
+ '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day'+
+ '&minutely_15=precipitation&forecast_minutely_15=10&past_minutely_15=1'+
+ '&hourly=temperature_2m,precipitation_probability,weather_code,is_day&forecast_hours=24'+
+ '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=6';
+ fetch(u).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(drawWeather).catch(function(){$('upd').textContent='Weather offline, retrying'});
+}
+function drawWeather(w){
+ var c=w.current,day=c.is_day===1;
+ $('placename').textContent=loc.name;
+ $('upd').textContent='updated '+hm(localISO(new Date())+':');
+ $('nowicon').innerHTML=icon(c.weather_code,day);
+ $('nowtemp').innerHTML=Math.round(c.temperature_2m)+'<sup>°C</sup>';
+ $('nowtxt').textContent=WTXT[c.weather_code]||'';
+ $('nowfeel').textContent='Feels like '+Math.round(c.apparent_temperature)+'°\ntoday '+Math.round(w.daily.temperature_2m_min[0])+'° to '+Math.round(w.daily.temperature_2m_max[0])+'°';
+ $('sky').style.background=skyFor(c.weather_code,day);
+ var b=bft(c.wind_speed_10m),d=w.daily;
+ $('facts').innerHTML=[
+  ['Bft '+b+' '+compass(c.wind_direction_10m),'gusts '+Math.round(c.wind_gusts_10m)+' km/h'],
+  [hm(d.sunrise[0])+' · '+hm(d.sunset[0]),'sunrise · sunset'],
+  [Math.round(c.relative_humidity_2m)+'%','humidity'],
+ ].map(function(f){return '<div class="fact"><b>'+esc(f[0])+'</b><i>'+esc(f[1])+'</i></div>'}).join('')+'<div class="fact" id="aq"><b>–</b><i>air quality</i></div><div class="fact"><b>UV '+Math.round(d.uv_index_max[0]||0)+'</b><i>today max</i></div><div class="fact" id="pol"><b>–</b><i>pollen</i></div>';
+ air();
+ /* rain next 2 hours */
+ var now=localISO(new Date()),m=w.minutely_15,times=[],vals=[];
+ var mm=+now.slice(14,16),slot=now.slice(0,14)+('0'+(mm-mm%15)).slice(-2);
+ if(m&&m.time){for(var i=0;i<m.time.length;i++){if(m.time[i]>=slot){times.push(m.time[i]);vals.push(m.precipitation[i]||0)}}}
+ times=times.slice(0,9);vals=vals.slice(0,9);
+ var max=Math.max.apply(null,vals.concat([0.6]));
+ $('rainbars').innerHTML=vals.map(function(v){return '<div style="height:'+Math.max(3,v/max*100)+'%"></div>'}).join('');
+ $('rainticks').innerHTML=times.filter(function(t,i){return i%2===0}).map(function(t){return '<span>'+hm(t)+'</span>'}).join('');
+ var first=-1,last=-1;vals.forEach(function(v,i){if(v>=0.1){if(first<0)first=i;last=i}});
+ var s;if(first<0)s='Dry for the next two hours';else if(first===0)s=last===vals.length-1?'Rain for the next two hours':'Rain now, dry from about '+hm(times[last+1]||times[last]);else s='Rain expected from about '+hm(times[first]);
+ $('rainsum').textContent=s;
+ $('now').className='card'+(first===0?' raining':'');
+ /* hourly next 12 h (every 2 h, 6 cols) + 6 days */
+ var h=w.hourly,hs=[],k;
+ for(k=0;k<h.time.length&&hs.length<6;k++){if(h.time[k].slice(0,13)>=now.slice(0,13)&&(hs.length===0||k%2===0))hs.push(k)}
+ var html=hs.map(function(k,i){return '<div class="hr'+(i===hs.length-1?' sep':'')+'"><div class="t">'+(i===0?'Now':hm(h.time[k]))+'</div>'+icon(h.weather_code[k],h.is_day[k]===1)+'<b>'+Math.round(h.temperature_2m[k])+'°</b><div class="pp">'+(h.precipitation_probability[k]>=20?h.precipitation_probability[k]+'% rain':'')+'</div></div>'}).join('');
+ var dn=new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'});
+ html+=d.time.slice(0,6).map(function(t,i){var dt=new Date(t+'T12:00:00Z');return '<div class="dy"><div class="t">'+(i===0?'Today':dn.format(dt))+'</div>'+icon(d.weather_code[i],true)+'<b>'+Math.round(d.temperature_2m_max[i])+'°<em>'+Math.round(d.temperature_2m_min[i])+'°</em></b><div class="pp">'+(d.precipitation_probability_max[i]>=20?d.precipitation_probability_max[i]+'% rain':'')+'</div></div>'}).join('');
+ $('days').innerHTML=html;
+}
+function air(){
+ fetch('https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+loc.lat+'&longitude='+loc.lon+'&timezone='+encodeURIComponent(TZ)+'&current=european_aqi,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen')
+ .then(function(r){return r.json()}).then(function(a){var c=a.current||{},q=c.european_aqi;
+  var lvl=q==null?'–':q<=20?'Good':q<=40?'Fair':q<=60?'Moderate':q<=80?'Poor':'Very poor';
+  if($('aq'))$('aq').innerHTML='<b>'+esc(lvl)+'</b><i>air quality'+(q!=null?' ('+Math.round(q)+')':'')+'</i>';
+  var names={alder_pollen:'alder',birch_pollen:'birch',grass_pollen:'grass',mugwort_pollen:'mugwort',ragweed_pollen:'ragweed'},top='',tv=0;
+  Object.keys(names).forEach(function(k){if((c[k]||0)>tv){tv=c[k];top=names[k]}});
+  var pl=tv<1?'None':tv<20?'Low':tv<100?'Medium':'High';
+  if($('pol'))$('pol').innerHTML='<b>'+esc(pl)+'</b><i>pollen'+(tv>=1?' ('+esc(top)+')':'')+'</i>';
+ }).catch(function(){});
+}
+
+/* ---- traffic tour (Waze live map) ---- */
+var VIEWS=[
+ {r:'A2',name:'A2 Den Bosch – Eindhoven',sub:'Knooppunt Vught to Leenderheide',lat:51.555,lon:5.36,z:11},
+ {r:'A50',name:'A50 Eindhoven – Nijmegen',sub:'Son, Veghel, Oss, Ewijk',lat:51.70,lon:5.62,z:10},
+ {r:'A2',name:'A2 Utrecht – Den Bosch',sub:'Everdingen, Zaltbommel, Empel',lat:51.90,lon:5.25,z:10},
+ {r:'A50',name:'A50 Arnhem – Apeldoorn',sub:'Valburg, Grijsoord, Beekbergen',lat:52.08,lon:5.86,z:10},
+ {r:'A67',name:'Eindhoven ring',sub:'A2, A67 and A58 around Eindhoven',lat:51.44,lon:5.44,z:11},
+ {r:'A59',name:'A59 Den Bosch – Oss',sub:'with A2 Empel and A50 Paalgraven',lat:51.73,lon:5.42,z:11},
+ {r:'A58',name:'A58 Eindhoven – Tilburg',sub:'Batadorp, Moergestel, De Baars',lat:51.52,lon:5.20,z:10},
+ {r:'A73',name:'A73 Nijmegen – Venlo',sub:'Ewijk, Rijkevoort, Boxmeer',lat:51.70,lon:5.95,z:10},
+ {r:'A12',name:'A12 Utrecht – Arnhem',sub:'Lunetten, Ede, Grijsoord',lat:52.04,lon:5.55,z:10},
+ {r:'All',name:'Region overview',sub:'Brabant and Gelderland',lat:51.75,lon:5.5,z:9}
+];
+var DWELL=45000,vi=-1,front='mapA',touring=store('tvdash.tour');if(touring===null)touring=true;
+var roads=[];VIEWS.forEach(function(v){if(roads.indexOf(v.r)<0)roads.push(v.r)});
+$('shields').innerHTML=roads.map(function(r){return '<button class="shield" type="button" data-r="'+r+'">'+r+'</button>'}).join('');
+function wazeURL(v){return 'https://embed.waze.com/iframe?zoom='+v.z+'&lat='+v.lat+'&lon='+v.lon+'&ct=livemap&pin=0'}
+var tmr;
+function show(i){vi=(i+VIEWS.length)%VIEWS.length;var v=VIEWS[vi],back=front==='mapA'?'mapB':'mapA',bf=$(back);
+ bf.onload=function(){setTimeout(function(){bf.style.opacity=1;$(front).style.opacity=0;front=back},1500)};
+ bf.src=wazeURL(v);
+ $('maplabel').innerHTML=esc(v.name)+'<small>'+esc(v.sub)+'</small>';
+ [].forEach.call(document.querySelectorAll('.shield'),function(s){s.className='shield'+(s.getAttribute('data-r')===v.r?' on':'')});
+ var p=$('prog');p.style.transition='none';p.style.width='0';
+ clearTimeout(tmr);
+ if(touring){setTimeout(function(){p.style.transition='width '+DWELL+'ms linear';p.style.width='100%'},50);tmr=setTimeout(function(){show(vi+1)},DWELL)}
+}
+$('shields').addEventListener('click',function(e){var r=e.target.getAttribute('data-r');if(!r)return;for(var k=1;k<=VIEWS.length;k++){var j=(vi+k)%VIEWS.length;if(VIEWS[j].r===r){show(j);return}}});
+show(0);
+
+/* ---- app dock: launches TV apps through the TV's local REST API ---- */
+var TV=P.get('tv')||store('tvdash.tv')||'192.168.1.176';
+var APPS=[
+ {n:'YouTube',id:'111299001912',bg:'#e00000',svg:'<svg viewBox="0 0 70 50"><rect width="70" height="50" rx="12" fill="#fff"/><path d="M28 14l20 11-20 11z" fill="#e00000"/></svg>'},
+ {n:'Prime Video',id:'3201512006785',bg:'#00a8e1',svg:'<svg viewBox="0 0 60 50"><circle cx="30" cy="25" r="22" fill="none" stroke="#fff" stroke-width="5"/><path d="M24 15l16 10-16 10z" fill="#fff"/></svg>'},
+ {n:'BOB Player',id:P.get('bob')||store('tvdash.bob')||'',bg:'linear-gradient(135deg,#7b2ff7,#f107a3)',svg:'<svg viewBox="0 0 50 50"><rect x="3" y="8" width="44" height="30" rx="6" fill="none" stroke="#fff" stroke-width="5"/><path d="M15 46h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M21 16l10 7-10 7z" fill="#fff"/></svg>'},
+ {n:'Internet',id:'org.tizen.browser',bg:'#1a6b4f',svg:'<svg viewBox="0 0 50 50" fill="none" stroke="#fff" stroke-width="4"><circle cx="25" cy="25" r="21"/><ellipse cx="25" cy="25" rx="9" ry="21"/><path d="M4 25h42M8 13h34M8 37h34"/></svg>'},
+ {n:'Apps',id:'com.samsung.tv.store',bg:'#2b3550',svg:'<svg viewBox="0 0 50 50" fill="#fff"><rect x="4" y="4" width="18" height="18" rx="4"/><rect x="28" y="4" width="18" height="18" rx="4"/><rect x="4" y="28" width="18" height="18" rx="4"/><rect x="28" y="28" width="18" height="18" rx="4"/></svg>'}
+];
+$('dock').innerHTML=APPS.map(function(a,i){return '<button class="app" type="button" data-a="'+i+'" style="background:'+a.bg+'">'+a.svg+esc(a.n)+'</button>'}).join('');
+function launch(a,btn){
+ if(!a.id){openSet(true);$('results').innerHTML='<div class="msg err">BOB Player app ID not set yet.</div>';return}
+ var url='http://'+TV+':8001/api/v2/applications/'+encodeURIComponent(a.id);
+ btn.className='app sent';setTimeout(function(){btn.className='app'},2500);
+ try{fetch(url,{method:'POST',mode:'no-cors'}).catch(function(){formLaunch(url)})}catch(e){formLaunch(url)}
+}
+function formLaunch(url){var f=$('lf');f.action=url;f.submit()}
+$('dock').addEventListener('click',function(e){var b=e.target;while(b&&b.getAttribute&&!b.getAttribute('data-a'))b=b.parentNode;if(b&&b.getAttribute&&b.getAttribute('data-a'))launch(APPS[+b.getAttribute('data-a')],b)});
+
+/* ---- settings ---- */
+function openSet(o){$('set').className=o?'open':'';if(o){$('tour').textContent=touring?'On, every 45 s':'Off';$('q').focus()}}
+$('gear').onclick=function(){openSet(true)};$('close').onclick=function(){openSet(false)};
+$('tour').onclick=function(){touring=!touring;store('tvdash.tour',touring);$('tour').textContent=touring?'On, every 45 s':'Off';show(vi)};
+function setLoc(n,la,lo){loc={name:n,lat:la,lon:lo};store('tvdash.loc',loc);openSet(false);weather()}
+$('picks').innerHTML=PICKS.map(function(p,i){return '<button type="button" data-i="'+i+'">'+esc(p[0])+'</button>'}).join('');
+$('picks').onclick=function(e){var i=e.target.getAttribute('data-i');if(i!==null){var p=PICKS[+i];setLoc(p[0],p[1],p[2])}};
+function search(){var q=$('q').value.trim();if(!q)return;$('results').innerHTML='<div class="msg">Searching…</div>';
+ fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&name='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(g){var rs=g.results||[];
+  if(!rs.length){$('results').innerHTML='<div class="msg err">No place found. Try another spelling.</div>';return}
+  $('results').innerHTML=rs.map(function(p,i){return '<button type="button" data-i="'+i+'">'+esc(p.name)+(p.admin1?', '+esc(p.admin1):'')+(p.country_code?' ('+esc(p.country_code)+')':'')+'</button>'}).join('');
+  $('results').onclick=function(e){var i=e.target.getAttribute('data-i');if(i!==null){var p=rs[+i];setLoc(p.name,p.latitude,p.longitude)}};
+ }).catch(function(){$('results').innerHTML='<div class="msg err">Search is offline right now.</div>'})}
+$('go').onclick=search;$('q').addEventListener('keydown',function(e){if(e.keyCode===13)search()});
+addEventListener('keydown',function(e){var open=$('set').className==='open';
+ if(!open&&(e.keyCode===83||e.keyCode===13&&document.activeElement===document.body)){openSet(true);e.preventDefault()}
+ else if(open&&(e.keyCode===27||e.keyCode===10009))openSet(false); /* 10009 = Samsung Return */
+ else if(!open&&document.activeElement===document.body&&e.keyCode===39)show(vi+1);else if(!open&&document.activeElement===document.body&&e.keyCode===37)show(vi-1)});
+
+/* ---- refresh ---- */
+weather();setInterval(weather,5*60*1000);
+setTimeout(function(){location.reload()},6*60*60*1000);
+})();
+</script>
+</body>
+</html>
