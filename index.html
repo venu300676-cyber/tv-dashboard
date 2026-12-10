@@ -298,10 +298,11 @@ function drawMap(){
  /* grid lines like a navigator */
  for(var gx=0;gx<W;gx+=80)o.push('<line x1="'+gx+'" y1="0" x2="'+gx+'" y2="'+H+'" stroke="rgba(255,255,255,.035)"/>');
  for(var gy=0;gy<H;gy+=80)o.push('<line x1="0" y1="'+gy+'" x2="'+W+'" y2="'+gy+'" stroke="rgba(255,255,255,.035)"/>');
- if(RW){RW.ways.forEach(function(w){var c=w[2],pts=[],inview=false;for(var q=0;q<c.length;q+=2){var p=P(c[q],c[q+1]);pts.push(f1(p[0])+','+f1(p[1]));if(p[0]>-50&&p[0]<W+50&&p[1]>-50&&p[1]<H+50)inview=true}
-   if(!inview)return;var mine=MYROADS.indexOf(w[0])>=0;
-   rd.push('<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+(w[1]?(mine?'#4d74b8':'#35548a'):'#2a4170')+'" stroke-width="'+(w[1]?(mine?8:6):3.5)+'" stroke-linecap="round" stroke-linejoin="round"/>');
-   if(w[1]&&/^A\d+$/.test(w[0])&&!shield[w[0]]&&c.length>=4){var mid=Math.floor(c.length/4)*2,mp=P(c[mid],c[mid+1]);if(mp[0]>40&&mp[0]<W-40&&mp[1]>80&&mp[1]<H-40)shield[w[0]]=mp}})}
+ if(RW){var dm=[],dn=[];RW.ways.forEach(function(w){var c=w[2],seg='',inview=false;for(var q=0;q<c.length;q+=2){var p=P(c[q],c[q+1]);seg+=(q?'L':'M')+Math.round(p[0])+' '+Math.round(p[1]);if(p[0]>-50&&p[0]<W+50&&p[1]>-50&&p[1]<H+50)inview=true}
+   if(!inview)return;(MYROADS.indexOf(w[0])>=0?dm:dn).push(seg);
+   if(/^A\d+$/.test(w[0])&&!shield[w[0]]&&c.length>=4){var mid=Math.floor(c.length/4)*2,mp=P(c[mid],c[mid+1]);if(mp[0]>40&&mp[0]<W-40&&mp[1]>80&&mp[1]<H-40)shield[w[0]]=mp}});
+  rd.push('<path d="'+dn.join('')+'" fill="none" stroke="#35548a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
+  rd.push('<path d="'+dm.join('')+'" fill="none" stroke="#5079c0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>')}
  if(TD){var R=TD.roads,k,key;
   for(key in R){var parts=key.split('|'),road=parts[0],cw=parts[1],L=R[key];if(cw!=='R'&&cw!=='L')continue;
    var isA=road.charAt(0)==='A',mine=MYROADS.indexOf(road)>=0,base=[],seg=[];
