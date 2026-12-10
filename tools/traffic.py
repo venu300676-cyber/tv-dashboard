@@ -267,7 +267,7 @@ try:
     ts = gzip.decompress(get('trafficspeed.xml.gz')).decode('utf-8')
     for m in re.finditer(r'<measurementSiteReference id="([^"]+)"(.*?)</siteMeasurements>', ts, re.S):
         sid = m.group(1)
-        if sid not in sites: continue
+        if sid not in sites or not sid.startswith('RWS'): continue
         tot = n = 0
         for v in re.finditer(r'<averageVehicleSpeed([^>]*)>\s*<speed>(-?[\d.]+)', m.group(2)):
             nk = re.search(r'numberOfInputValuesUsed="(\d+)"', v.group(1))
@@ -279,7 +279,7 @@ except Exception as ex:
     print('speeds skipped:', ex)
 
 # slow clusters (< 50 km/h) become jams too
-slow = [p for p in speeds if p[2] < 50]
+slow = [p for p in speeds if p[2] < 45]
 used = set()
 for i, p in enumerate(slow):
     if i in used: continue

@@ -1,0 +1,21 @@
+name: Build road map
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/roads.py', '.github/workflows/roads.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/roads.py roads.json
+      - run: |
+          git config user.name "roads-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add roads.json
+          git commit -m "Update road map geometry (OpenStreetMap)" || exit 0
+          git push
