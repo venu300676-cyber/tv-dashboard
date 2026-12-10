@@ -261,7 +261,7 @@ var VIEWS=[
 var DWELL=45000,vi=-1,front='mapA',touring=store('tvdash.tour');if(touring===null)touring=true;
 var roads=[];VIEWS.forEach(function(v){if(roads.indexOf(v.r)<0)roads.push(v.r)});
 $('shields').innerHTML=roads.map(function(r){return '<button class="shield" type="button" data-r="'+r+'">'+r+'</button>'}).join('');
-function wazeURL(v){return 'https://embed.waze.com/iframe?zoom='+v.z+'&lat='+v.lat+'&lon='+v.lon+'&ct=livemap&pin=0'}
+function wazeURL(v){return 'https://embed.waze.com/iframe?zoom='+v.z+'&lat='+v.lat+'&lon='+v.lon+'&ct=livemap'}
 var tmr;
 function show(i){vi=(i+VIEWS.length)%VIEWS.length;var v=VIEWS[vi],back=front==='mapA'?'mapB':'mapA',bf=$(back);
  bf.onload=function(){setTimeout(function(){bf.style.opacity=1;$(front).style.opacity=0;front=back},1500)};
